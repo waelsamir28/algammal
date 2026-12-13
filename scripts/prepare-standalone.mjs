@@ -70,17 +70,13 @@ if (existsSync(helpersPkgPath)) {
 const serverJs = path.join(standalone, "server.js");
 if (existsSync(serverJs)) {
   const original = readFileSync(serverJs, "utf8");
-  let patched = original.replace(
-    /process\.chdir\(__dirname\)/g,
-    "try { process.chdir(__dirname) } catch { /* packaged exe: virtual path */ }"
-  );
 
-  // pkg builds its base Node binary with --without-inspector, so
-  // `require("inspector")` throws ERR_INSPECTOR_NOT_AVAILABLE. Next's server
-  // runtime only uses it to ask whether a debugger is attached, so satisfy it
-  // with a tiny stub instead of patching every Next dist file.
-  if (!patched.includes("algammal-pkg-shim")) {
-    const shim = `// algammal-pkg-shim: pkg's Node has no inspector module.
+  // Skip files that were already patched so re-running this script is safe.
+  if (original.includes("algammal-pkg-shim")) {
+    console.log("[prepare-standalone] server.js already patched");
+  } else {
+    const shim = `// algammal-pkg-shim: adaptations for running inside a pkg executable.
+const __algammalDir = __dirname;
 const __algammalModule = require("module");
 const __algammalOriginalLoad = __algammalModule._load;
 __algammalModule._load = function (request, parent, isMain) {
@@ -89,12 +85,18 @@ __algammalModule._load = function (request, parent, isMain) {
   }
   return __algammalOriginalLoad.apply(this, arguments);
 };
+// pkg mounts the app at an absolute virtual path (e.g. C:\\snapshot\\...).
+// Next derives a relative project dir from process.cwd(); when cwd lives on a
+// different Windows drive that "relative" path is absolute again and the
+// rejoin produces a garbage path. Report the app directory as the cwd instead.
+process.cwd = function () { return __algammalDir; };
 
 `;
-    patched = shim + patched;
-  }
-
-  if (patched !== original) {
+    const patched = shim +
+      original.replace(
+        /process\.chdir\(__dirname\)/g,
+        "try { process.chdir(__dirname) } catch { /* packaged exe: virtual path */ }"
+      );
     writeFileSync(serverJs, patched);
     console.log("[prepare-standalone] injected pkg compatibility shim into server.js");
   }
