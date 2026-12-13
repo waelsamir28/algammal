@@ -6,7 +6,8 @@
       ".next/*.json",
       ".next/BUILD_ID",
       ".next/node_modules/**/*",
-      "node_modules/@swc/helpers/**/*"
+      "node_modules/@swc/helpers/**/*",
+      "node_modules/**/*"
     ]
   }
 }
