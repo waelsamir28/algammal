@@ -15,31 +15,45 @@ permissions:
 # SQLite file created next to the binary. BIN is provided per job.
 env:
   SMOKE_TEST: |
-    chmod +x "$BIN"
+    set -e
+    chmod +x "$BIN" || true
     PORT=3111 "$BIN" > /tmp/algammal-smoke.log 2>&1 &
     SMOKE_PID=$!
+    READY=0
     for i in $(seq 1 60); do
       if curl -sf http://127.0.0.1:3111/api/health > /tmp/algammal-health.json 2>/dev/null; then
+        READY=1
         break
       fi
       sleep 1
     done
-    echo "--- health ---"
-    cat /tmp/algammal-health.json 2>/dev/null || echo "HEALTH CHECK FAILED"
-    echo
-    echo "--- page ---"
-    curl -s -o /tmp/algammal-page.html -w "HTTP %{http_code}  %{size_download} bytes\n" http://127.0.0.1:3111/
+    if [ "$READY" != "1" ]; then
+      echo "SMOKE TEST FAILED: server did not become healthy"
+      cat /tmp/algammal-smoke.log
+      exit 1
+    fi
+    grep -q '"ok":true' /tmp/algammal-health.json
+    PAGE_CODE=$(curl -s -o /tmp/algammal-page.html -w "%{http_code}" http://127.0.0.1:3111/)
+    [ "$PAGE_CODE" = "200" ]
+    grep -q '/_next/static/' /tmp/algammal-page.html
     ASSET=$(grep -o '/_next/static/[^"]*\.css' /tmp/algammal-page.html | head -1)
-    echo "--- static asset: $ASSET ---"
-    curl -s -o /dev/null -w "HTTP %{http_code}  %{size_download} bytes\n" "http://127.0.0.1:3111$ASSET"
-    echo "--- data api ---"
-    curl -s http://127.0.0.1:3111/api/data | head -c 200
-    echo
-    echo "--- embedded database file ---"
-    ls -la "$(dirname "$BIN")/data/"
-    kill $SMOKE_PID 2>/dev/null
-    wait $SMOKE_PID 2>/dev/null
-    echo "SMOKE TEST DONE"
+    ASSET_CODE=$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:3111$ASSET")
+    [ "$ASSET_CODE" = "200" ]
+    DATA=$(curl -s http://127.0.0.1:3111/api/data)
+    echo "$DATA" | grep -q '"books"'
+    DB_FILE="$(dirname "$BIN")/data/app.db"
+    [ -f "$DB_FILE" ]
+    {
+      echo "## Smoke test: $BIN"
+      echo "- health: \`$(cat /tmp/algammal-health.json)\`"
+      echo "- page: HTTP $PAGE_CODE"
+      echo "- static asset \`$ASSET\`: HTTP $ASSET_CODE"
+      echo "- data api: \`$(echo "$DATA" | head -c 160)\`"
+      echo "- database file: \`$DB_FILE\`"
+    } >> "$GITHUB_STEP_SUMMARY"
+    kill $SMOKE_PID 2>/dev/null || true
+    wait $SMOKE_PID 2>/dev/null || true
+    echo "SMOKE TEST PASSED for $BIN"
 
 jobs:
   build-exe:
