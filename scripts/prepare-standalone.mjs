@@ -44,6 +44,29 @@ if (existsSync(pkgrcSource)) {
 // filesystem shim does not implement chdir, so it throws ENOENT. Next passes
 // `dir` to the server explicitly, so the chdir is not needed — make it
 // best-effort instead of fatal.
+// Node 22's require() prefers the "module-sync" export condition (ESM), while
+// pkg's bundler resolves the "require" condition (CJS). For @swc/helpers that
+// mismatch makes the packaged exe look for an ESM file that was never bundled.
+// Normalize its exports to the CJS target so both resolve the same file.
+const helpersPkgPath = path.join(standalone, "node_modules", "@swc", "helpers", "package.json");
+if (existsSync(helpersPkgPath)) {
+  const helpersPkg = JSON.parse(readFileSync(helpersPkgPath, "utf8"));
+  let changed = false;
+  if (helpersPkg.exports && typeof helpersPkg.exports === "object") {
+    for (const key of Object.keys(helpersPkg.exports)) {
+      const value = helpersPkg.exports[key];
+      if (value && typeof value === "object" && typeof value.default === "string") {
+        helpersPkg.exports[key] = value.default;
+        changed = true;
+      }
+    }
+  }
+  if (changed) {
+    writeFileSync(helpersPkgPath, JSON.stringify(helpersPkg, null, 2));
+    console.log("[prepare-standalone] normalized @swc/helpers exports to the CJS build");
+  }
+}
+
 const serverJs = path.join(standalone, "server.js");
 if (existsSync(serverJs)) {
   const original = readFileSync(serverJs, "utf8");

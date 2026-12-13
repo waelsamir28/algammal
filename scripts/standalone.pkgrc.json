@@ -4,7 +4,8 @@
       ".next/static/**/*",
       ".next/server/**/*",
       ".next/*.json",
-      ".next/BUILD_ID"
+      ".next/BUILD_ID",
+      "node_modules/@swc/helpers/**/*"
     ]
   }
 }
