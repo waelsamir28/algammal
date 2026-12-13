@@ -70,13 +70,33 @@ if (existsSync(helpersPkgPath)) {
 const serverJs = path.join(standalone, "server.js");
 if (existsSync(serverJs)) {
   const original = readFileSync(serverJs, "utf8");
-  const patched = original.replace(
+  let patched = original.replace(
     /process\.chdir\(__dirname\)/g,
     "try { process.chdir(__dirname) } catch { /* packaged exe: virtual path */ }"
   );
+
+  // pkg builds its base Node binary with --without-inspector, so
+  // `require("inspector")` throws ERR_INSPECTOR_NOT_AVAILABLE. Next's server
+  // runtime only uses it to ask whether a debugger is attached, so satisfy it
+  // with a tiny stub instead of patching every Next dist file.
+  if (!patched.includes("algammal-pkg-shim")) {
+    const shim = `// algammal-pkg-shim: pkg's Node has no inspector module.
+const __algammalModule = require("module");
+const __algammalOriginalLoad = __algammalModule._load;
+__algammalModule._load = function (request, parent, isMain) {
+  if (request === "inspector" || request === "node:inspector") {
+    return { url: () => undefined, Session: class {} };
+  }
+  return __algammalOriginalLoad.apply(this, arguments);
+};
+
+`;
+    patched = shim + patched;
+  }
+
   if (patched !== original) {
     writeFileSync(serverJs, patched);
-    console.log("[prepare-standalone] made process.chdir(__dirname) best-effort");
+    console.log("[prepare-standalone] injected pkg compatibility shim into server.js");
   }
 }
 
