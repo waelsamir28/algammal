@@ -7,7 +7,13 @@
       ".next/BUILD_ID",
       ".next/node_modules/**/*",
       "node_modules/@swc/helpers/**/*",
-      "node_modules/**/*"
+      "node_modules/@libsql/**/*",
+      "node_modules/libsql/**/*",
+      "node_modules/promise-limit/**/*",
+      "node_modules/js-base64/**/*",
+      "node_modules/ws/**/*",
+      "node_modules/@neon-rs/**/*",
+      "node_modules/detect-libc/**/*"
     ]
   }
 }

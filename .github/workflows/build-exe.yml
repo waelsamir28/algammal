@@ -9,17 +9,15 @@ on:
 
 permissions:
   contents: write
-  issues: write
 
-# Reusable smoke test: starts the packaged binary, then checks the health
-# endpoint, the rendered page, a browser static asset, the data API and the
-# SQLite file created next to the binary. BIN is provided per job.
+# Smoke test: starts the packaged binary, then checks the health endpoint, the
+# rendered page, a browser static asset, the data API and the SQLite file that
+# is created next to the binary.
 env:
   SMOKE_TEST: |
     chmod +x "$BIN" || true
     PORT=3111 "$BIN" > /tmp/algammal-smoke.log 2>&1 &
     SMOKE_PID=$!
-    LOGTAIL=$(tail -n 30 /tmp/algammal-smoke.log 2>/dev/null | tr -d '\r' | tr '\n' ' ' | sed 's/  */ /g')
     READY=0
     for i in $(seq 1 60); do
       if curl -sf http://127.0.0.1:3111/api/health > /tmp/algammal-health.json 2>/dev/null; then
@@ -29,23 +27,24 @@ env:
       sleep 1
     done
     if [ "$READY" != "1" ]; then
-      echo "::error::SMOKE TEST FAILED ($BIN): server not healthy after 60s. LOG: $LOGTAIL"
+      echo "SMOKE TEST FAILED ($BIN): server not healthy after 60s"
+      tail -n 40 /tmp/algammal-smoke.log
       exit 1
     fi
     grep -q '"ok":true' /tmp/algammal-health.json || {
-      echo "::error::SMOKE TEST FAILED ($BIN): health payload was $(cat /tmp/algammal-health.json)"
+      echo "SMOKE TEST FAILED ($BIN): health payload was $(cat /tmp/algammal-health.json)"
       exit 1
     }
     PAGE_CODE=$(curl -s -o /tmp/algammal-page.html -w "%{http_code}" http://127.0.0.1:3111/)
-    [ "$PAGE_CODE" = "200" ] || { echo "::error::SMOKE TEST FAILED ($BIN): page HTTP $PAGE_CODE"; exit 1; }
-    grep -q '/_next/static/' /tmp/algammal-page.html || { echo "::error::SMOKE TEST FAILED ($BIN): page has no static asset links"; exit 1; }
+    [ "$PAGE_CODE" = "200" ] || { echo "SMOKE TEST FAILED ($BIN): page HTTP $PAGE_CODE"; exit 1; }
+    grep -q '/_next/static/' /tmp/algammal-page.html || { echo "SMOKE TEST FAILED ($BIN): page has no static asset links"; exit 1; }
     ASSET=$(grep -o '/_next/static/[^"]*\.css' /tmp/algammal-page.html | head -1)
     ASSET_CODE=$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:3111$ASSET")
-    [ "$ASSET_CODE" = "200" ] || { echo "::error::SMOKE TEST FAILED ($BIN): asset $ASSET HTTP $ASSET_CODE"; exit 1; }
+    [ "$ASSET_CODE" = "200" ] || { echo "SMOKE TEST FAILED ($BIN): asset $ASSET HTTP $ASSET_CODE"; exit 1; }
     DATA=$(curl -s http://127.0.0.1:3111/api/data)
-    echo "$DATA" | grep -q '"books"' || { echo "::error::SMOKE TEST FAILED ($BIN): data api returned ${DATA:0:200}"; exit 1; }
+    echo "$DATA" | grep -q '"books"' || { echo "SMOKE TEST FAILED ($BIN): data api returned ${DATA:0:200}"; exit 1; }
     DB_FILE="$(dirname "$BIN")/data/app.db"
-    [ -f "$DB_FILE" ] || { echo "::error::SMOKE TEST FAILED ($BIN): database file missing at $DB_FILE"; exit 1; }
+    [ -f "$DB_FILE" ] || { echo "SMOKE TEST FAILED ($BIN): database file missing at $DB_FILE"; exit 1; }
     {
       echo "## Smoke test: $BIN"
       echo "- health: \`$(cat /tmp/algammal-health.json)\`"
@@ -93,15 +92,6 @@ jobs:
           echo "$SMOKE_TEST" > /tmp/smoke.sh
           bash /tmp/smoke.sh
 
-      - name: Report smoke test failure
-        if: failure()
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BIN: dist/Algammal.exe
-        run: |
-          gh issue create --title "Smoke test failed for $BIN" --body-file /tmp/algammal-smoke.log || true
-
       - name: Upload exe as workflow artifact
         uses: actions/upload-artifact@v4
         with:
@@ -122,53 +112,3 @@ jobs:
               --title "Algammal.exe (latest)" \
               --notes "$NOTES"
           fi
-
-  # A Linux build is produced as well so the packaging can be verified
-  # end-to-end (the same code path as the Windows exe).
-  build-linux:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build Next.js (standalone)
-        run: npm run build
-
-      - name: Copy static assets into the standalone output
-        run: node scripts/prepare-standalone.mjs
-
-      - name: Package Linux binary
-        run: npx pkg .next/standalone/server.js --sea --targets node22-linux-x64 --output dist/Algammal-linux
-
-      - name: Smoke-test the Linux binary
-        shell: bash
-        env:
-          BIN: dist/Algammal-linux
-        run: |
-          echo "$SMOKE_TEST" > /tmp/smoke.sh
-          bash /tmp/smoke.sh
-
-      - name: Report smoke test failure
-        if: failure()
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BIN: dist/Algammal-linux
-        run: |
-          gh issue create --title "Smoke test failed for $BIN" --body-file /tmp/algammal-smoke.log || true
-
-      - name: Upload Linux binary as workflow artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: Algammal-linux
-          path: dist/Algammal-linux
-          retention-days: 30
