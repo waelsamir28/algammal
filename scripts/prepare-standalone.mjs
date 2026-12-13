@@ -90,6 +90,25 @@ __algammalModule._load = function (request, parent, isMain) {
 // different Windows drive that "relative" path is absolute again and the
 // rejoin produces a garbage path. Report the app directory as the cwd instead.
 process.cwd = function () { return __algammalDir; };
+// Open the app in the default browser once it is up. Only when running as the
+// packaged exe from an interactive console (isTTY), so CI runners and
+// redirected output never trigger a browser.
+if (process.pkg) {
+  var __algammalPort = parseInt(process.env.PORT, 10) || 3000;
+  setTimeout(function () {
+    try {
+      if (process.env.ALGAMMAL_NO_OPEN || !process.stdout.isTTY) return;
+      var __algammalUrl = 'http://localhost:' + __algammalPort;
+      require('child_process').exec(
+        process.platform === 'win32'
+          ? 'start "" "' + __algammalUrl + '"'
+          : process.platform === 'darwin'
+          ? 'open "' + __algammalUrl + '"'
+          : 'xdg-open "' + __algammalUrl + '"'
+      );
+    } catch (e) {}
+  }, 1500);
+}
 
 `;
     const patched = shim +
