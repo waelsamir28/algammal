@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/db";
+import { db, dbReady } from "@/db";
 import * as s from "@/db/schema";
 import { eq, desc, sql, ilike, or } from "drizzle-orm";
 
@@ -77,6 +77,7 @@ async function seedIfEmpty() {
 
 export async function GET(req: NextRequest) {
   try {
+    await dbReady;
     await seedIfEmpty();
     const type = req.nextUrl.searchParams.get("type") || "dashboard";
     if (type === "dashboard") {
@@ -135,6 +136,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    await dbReady;
     const body = await req.json();
     const { type, data } = body;
     if (type==="book") {
@@ -221,6 +223,7 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
+    await dbReady;
     const body = await req.json();
     const { type, id, data } = body;
     if (type==="book") { const [r]=await db.update(s.books).set(data).where(eq(s.books.id,id)).returning(); return NextResponse.json(r); }
@@ -236,6 +239,7 @@ export async function PATCH(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
+    await dbReady;
     const body = await req.json();
     const { type, id } = body;
     if (type==="book") await db.delete(s.books).where(eq(s.books.id,id));

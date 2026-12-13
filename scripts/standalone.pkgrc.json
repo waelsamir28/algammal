@@ -1,0 +1,10 @@
+{
+  "pkg": {
+    "assets": [
+      ".next/static/**/*",
+      ".next/server/**/*",
+      ".next/*.json",
+      ".next/BUILD_ID"
+    ]
+  }
+}

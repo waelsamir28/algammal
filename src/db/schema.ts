@@ -1,26 +1,27 @@
-import { pgTable, serial, text, integer, numeric, boolean, timestamp, jsonb, index } from "drizzle-orm/pg-core";
+import { sqliteTable, integer, text, index } from "drizzle-orm/sqlite-core";
+import { sql } from "drizzle-orm";
 
-export const stages = pgTable("stages", {
-  id: serial("id").primaryKey(),
+export const stages = sqliteTable("stages", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
   name: text("name").notNull().unique(),
 });
-export const grades = pgTable("grades", {
-  id: serial("id").primaryKey(),
+export const grades = sqliteTable("grades", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
   name: text("name").notNull(),
   stageId: integer("stage_id").references(() => stages.id),
 });
-export const subjects = pgTable("subjects", {
-  id: serial("id").primaryKey(),
+export const subjects = sqliteTable("subjects", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
   name: text("name").notNull().unique(),
 });
-export const teachers = pgTable("teachers", {
-  id: serial("id").primaryKey(),
+export const teachers = sqliteTable("teachers", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
   name: text("name").notNull(),
   subjectId: integer("subject_id").references(() => subjects.id),
   phone: text("phone"),
 });
-export const books = pgTable("books", {
-  id: serial("id").primaryKey(),
+export const books = sqliteTable("books", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
   title: text("title").notNull(),
   stageId: integer("stage_id").references(() => stages.id),
   gradeId: integer("grade_id").references(() => grades.id),
@@ -33,12 +34,12 @@ export const books = pgTable("books", {
   totalPages: integer("total_pages").default(0),
   status: text("status").default("نشط"),
   notes: text("notes"),
-  favorite: boolean("favorite").default(false),
+  favorite: integer("favorite", { mode: "boolean" }).default(false),
   usageCount: integer("usage_count").default(0),
-  createdAt: timestamp("created_at").defaultNow(),
+  createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`),
 }, (t) => [index("books_title_idx").on(t.title)]);
-export const bookParts = pgTable("book_parts", {
-  id: serial("id").primaryKey(),
+export const bookParts = sqliteTable("book_parts", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
   bookId: integer("book_id").notNull().references(() => books.id, { onDelete: "cascade" }),
   title: text("title").notNull(),
   startPage: integer("start_page").notNull(),
@@ -48,47 +49,47 @@ export const bookParts = pgTable("book_parts", {
   sortOrder: integer("sort_order").default(0),
   version: integer("version").default(1),
 });
-export const customers = pgTable("customers", {
-  id: serial("id").primaryKey(),
+export const customers = sqliteTable("customers", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
   name: text("name").notNull(),
   phone: text("phone"),
   address: text("address"),
-  balance: numeric("balance").default("0"),
-  totalPurchases: numeric("total_purchases").default("0"),
-  totalPaid: numeric("total_paid").default("0"),
+  balance: text("balance").default("0"),
+  totalPurchases: text("total_purchases").default("0"),
+  totalPaid: text("total_paid").default("0"),
 });
-export const suppliers = pgTable("suppliers", {
-  id: serial("id").primaryKey(),
+export const suppliers = sqliteTable("suppliers", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
   name: text("name").notNull(),
   phone: text("phone"),
   address: text("address"),
   items: text("items"),
-  balance: numeric("balance").default("0"),
+  balance: text("balance").default("0"),
 });
-export const inventoryItems = pgTable("inventory_items", {
-  id: serial("id").primaryKey(),
+export const inventoryItems = sqliteTable("inventory_items", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
   code: text("code").notNull().unique(),
   name: text("name").notNull(),
   category: text("category").default("ورق"),
   unit: text("unit").default("فرخ"),
-  purchasePrice: numeric("purchase_price").default("0"),
-  salePrice: numeric("sale_price").default("0"),
-  quantity: numeric("quantity").default("0"),
-  reorderLevel: numeric("reorder_level").default("10"),
+  purchasePrice: text("purchase_price").default("0"),
+  salePrice: text("sale_price").default("0"),
+  quantity: text("quantity").default("0"),
+  reorderLevel: text("reorder_level").default("10"),
   supplierId: integer("supplier_id").references(() => suppliers.id),
   notes: text("notes"),
 });
-export const inventoryMovements = pgTable("inventory_movements", {
-  id: serial("id").primaryKey(),
+export const inventoryMovements = sqliteTable("inventory_movements", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
   itemId: integer("item_id").notNull().references(() => inventoryItems.id, { onDelete: "cascade" }),
   type: text("type").notNull(),
-  quantity: numeric("quantity").notNull(),
-  price: numeric("price").default("0"),
+  quantity: text("quantity").notNull(),
+  price: text("price").default("0"),
   note: text("note"),
-  createdAt: timestamp("created_at").defaultNow(),
+  createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`),
 });
-export const orders = pgTable("orders", {
-  id: serial("id").primaryKey(),
+export const orders = sqliteTable("orders", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
   number: text("number").notNull().unique(),
   customerId: integer("customer_id").references(() => customers.id),
   customerName: text("customer_name").default("عميل نقدي"),
@@ -96,18 +97,18 @@ export const orders = pgTable("orders", {
   status: text("status").default("جديد"),
   totalPages: integer("total_pages").default(0),
   totalSheets: integer("total_sheets").default(0),
-  subtotal: numeric("subtotal").default("0"),
-  discount: numeric("discount").default("0"),
-  total: numeric("total").default("0"),
-  paid: numeric("paid").default("0"),
-  remaining: numeric("remaining").default("0"),
+  subtotal: text("subtotal").default("0"),
+  discount: text("discount").default("0"),
+  total: text("total").default("0"),
+  paid: text("paid").default("0"),
+  remaining: text("remaining").default("0"),
   deliveryDate: text("delivery_date"),
   notes: text("notes"),
-  pricingSnapshot: jsonb("pricing_snapshot"),
-  createdAt: timestamp("created_at").defaultNow(),
+  pricingSnapshot: text("pricing_snapshot", { mode: "json" }),
+  createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`),
 });
-export const orderItems = pgTable("order_items", {
-  id: serial("id").primaryKey(),
+export const orderItems = sqliteTable("order_items", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
   orderId: integer("order_id").notNull().references(() => orders.id, { onDelete: "cascade" }),
   partId: integer("part_id"),
   bookTitle: text("book_title"),
@@ -117,11 +118,11 @@ export const orderItems = pgTable("order_items", {
   printType: text("print_type").default("أبيض وأسود"),
   sides: text("sides").default("وجه واحد"),
   binding: text("binding").default("بدون"),
-  unitPrice: numeric("unit_price").default("0"),
-  total: numeric("total").default("0"),
+  unitPrice: text("unit_price").default("0"),
+  total: text("total").default("0"),
 });
-export const printJobs = pgTable("print_jobs", {
-  id: serial("id").primaryKey(),
+export const printJobs = sqliteTable("print_jobs", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
   orderId: integer("order_id").references(() => orders.id),
   title: text("title").notNull(),
   printer: text("printer").default("HP LaserJet Pro"),
@@ -131,40 +132,40 @@ export const printJobs = pgTable("print_jobs", {
   sides: text("sides").default("وجه واحد"),
   paperSize: text("paper_size").default("A4"),
   status: text("status").default("Prepared"),
-  createdAt: timestamp("created_at").defaultNow(),
+  createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`),
 });
-export const payments = pgTable("payments", {
-  id: serial("id").primaryKey(),
+export const payments = sqliteTable("payments", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
   orderId: integer("order_id").notNull().references(() => orders.id, { onDelete: "cascade" }),
-  amount: numeric("amount").notNull(),
+  amount: text("amount").notNull(),
   method: text("method").default("نقدي"),
   note: text("note"),
-  createdAt: timestamp("created_at").defaultNow(),
+  createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`),
 });
-export const expenses = pgTable("expenses", {
-  id: serial("id").primaryKey(),
+export const expenses = sqliteTable("expenses", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
   title: text("title").notNull(),
   category: text("category").default("تشغيلية"),
-  amount: numeric("amount").notNull(),
+  amount: text("amount").notNull(),
   type: text("type").default("مصروف"),
   date: text("date"),
   note: text("note"),
-  createdAt: timestamp("created_at").defaultNow(),
+  createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`),
 });
-export const settings = pgTable("settings", {
+export const settings = sqliteTable("settings", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),
 });
-export const activityLogs = pgTable("activity_logs", {
-  id: serial("id").primaryKey(),
+export const activityLogs = sqliteTable("activity_logs", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
   action: text("action").notNull(),
   details: text("details"),
-  createdAt: timestamp("created_at").defaultNow(),
+  createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`),
 });
-export const backups = pgTable("backups", {
-  id: serial("id").primaryKey(),
+export const backups = sqliteTable("backups", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
   name: text("name").notNull(),
   size: text("size").default("0 KB"),
   type: text("type").default("يدوي"),
-  createdAt: timestamp("created_at").defaultNow(),
+  createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`),
 });

@@ -1,0 +1,91 @@
+name: Build Windows EXE
+
+# Builds the app and packages it as a single Windows .exe with an embedded
+# SQLite database. Runs on every push and can also be started manually
+# from the Actions tab.
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-exe:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Next.js (standalone)
+        run: npm run build
+
+      - name: Copy static assets into the standalone output
+        shell: bash
+        run: node scripts/prepare-standalone.mjs
+
+      - name: Package Algammal.exe
+        run: npx pkg .next/standalone/server.js --targets node22-win-x64 --output dist/Algammal.exe
+
+      - name: Upload exe as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Algammal-exe
+          path: dist/Algammal.exe
+          retention-days: 90
+
+      - name: Publish exe to the "latest" release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="Windows executable with an embedded SQLite database. Download Algammal.exe, put it in any folder and double-click it. The database is created automatically in a data folder next to the exe."
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest dist/Algammal.exe --clobber
+          else
+            gh release create latest dist/Algammal.exe \
+              --title "Algammal.exe (latest)" \
+              --notes "$NOTES"
+          fi
+
+  # A Linux build is produced as well so the packaging can be verified
+  # end-to-end (the same code path as the Windows exe).
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Next.js (standalone)
+        run: npm run build
+
+      - name: Copy static assets into the standalone output
+        run: node scripts/prepare-standalone.mjs
+
+      - name: Package Linux binary
+        run: npx pkg .next/standalone/server.js --targets node22-linux-x64 --output dist/Algammal-linux
+
+      - name: Upload Linux binary as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Algammal-linux
+          path: dist/Algammal-linux
+          retention-days: 30
