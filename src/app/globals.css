@@ -1,0 +1,26 @@
+@import "tailwindcss";
+
+:root { --navy:#0a1f44; --blue:#1e6fd9; --orange:#f59e0b; }
+* { font-family: 'Cairo','Tajawal', system-ui, sans-serif; }
+body { background:#eef2f7; color:#0f172a; }
+.dark body { background:#0b1220; color:#e2e8f0; }
+::-webkit-scrollbar{ width:8px; height:8px } ::-webkit-scrollbar-thumb{ background:#94a3b8; border-radius:99px }
+.book-cover { box-shadow: 0 10px 25px rgba(0,0,0,.35), inset 4px 0 8px rgba(255,255,255,.25); }
+.shelf { background: linear-gradient(180deg,#b07a3f,#8b5a2b); box-shadow: 0 6px 0 #6b4423, 0 12px 20px rgba(0,0,0,.3); }
+@media print { .no-print{ display:none!important } .print-area{ box-shadow:none!important } }
+
+/* ===== Splash Screen Animations ===== */
+@keyframes splashFloat { 0%,100%{ transform:translateY(0) } 50%{ transform:translateY(-10px) } }
+@keyframes splashGlow { 0%,100%{ box-shadow:0 0 0 0 rgba(245,158,11,.45), 0 20px 50px rgba(0,0,0,.35) } 50%{ box-shadow:0 0 0 14px rgba(245,158,11,0), 0 20px 60px rgba(30,111,217,.45) } }
+@keyframes splashFadeUp { from{ opacity:0; transform:translateY(18px) } to{ opacity:1; transform:translateY(0) } }
+@keyframes splashBarShimmer { 0%{ transform:translateX(120%) } 100%{ transform:translateX(-220%) } }
+@keyframes splashSpinSlow { to{ transform:rotate(360deg) } }
+@keyframes splashPulseDot { 0%,100%{ opacity:1; transform:scale(1) } 50%{ opacity:.4; transform:scale(.7) } }
+@keyframes splashExit { to{ opacity:0; transform:scale(1.04) } }
+.splash-float{ animation:splashFloat 3s ease-in-out infinite }
+.splash-glow{ animation:splashGlow 2.4s ease-in-out infinite }
+.splash-fade-up{ animation:splashFadeUp .8s cubic-bezier(.22,1,.36,1) both }
+.splash-bar-shimmer{ animation:splashBarShimmer 1.4s linear infinite }
+.splash-spin-slow{ animation:splashSpinSlow 14s linear infinite }
+.splash-dot{ animation:splashPulseDot 1.2s ease-in-out infinite }
+.splash-exit{ animation:splashExit .45s ease forwards }
