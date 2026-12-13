@@ -10,6 +10,37 @@ on:
 permissions:
   contents: write
 
+# Reusable smoke test: starts the packaged binary, then checks the health
+# endpoint, the rendered page, a browser static asset, the data API and the
+# SQLite file created next to the binary. BIN is provided per job.
+env:
+  SMOKE_TEST: |
+    chmod +x "$BIN"
+    PORT=3111 "$BIN" > /tmp/algammal-smoke.log 2>&1 &
+    SMOKE_PID=$!
+    for i in $(seq 1 60); do
+      if curl -sf http://127.0.0.1:3111/api/health > /tmp/algammal-health.json 2>/dev/null; then
+        break
+      fi
+      sleep 1
+    done
+    echo "--- health ---"
+    cat /tmp/algammal-health.json 2>/dev/null || echo "HEALTH CHECK FAILED"
+    echo
+    echo "--- page ---"
+    curl -s -o /tmp/algammal-page.html -w "HTTP %{http_code}  %{size_download} bytes\n" http://127.0.0.1:3111/
+    ASSET=$(grep -o '/_next/static/[^"]*\.css' /tmp/algammal-page.html | head -1)
+    echo "--- static asset: $ASSET ---"
+    curl -s -o /dev/null -w "HTTP %{http_code}  %{size_download} bytes\n" "http://127.0.0.1:3111$ASSET"
+    echo "--- data api ---"
+    curl -s http://127.0.0.1:3111/api/data | head -c 200
+    echo
+    echo "--- embedded database file ---"
+    ls -la "$(dirname "$BIN")/data/"
+    kill $SMOKE_PID 2>/dev/null
+    wait $SMOKE_PID 2>/dev/null
+    echo "SMOKE TEST DONE"
+
 jobs:
   build-exe:
     runs-on: windows-latest
@@ -34,7 +65,16 @@ jobs:
         run: node scripts/prepare-standalone.mjs
 
       - name: Package Algammal.exe
+        shell: bash
         run: npx pkg .next/standalone/server.js --targets node22-win-x64 --output dist/Algammal.exe
+
+      - name: Smoke-test Algammal.exe
+        shell: bash
+        env:
+          BIN: dist/Algammal.exe
+        run: |
+          echo "$SMOKE_TEST" > /tmp/smoke.sh
+          bash /tmp/smoke.sh
 
       - name: Upload exe as workflow artifact
         uses: actions/upload-artifact@v4
@@ -82,6 +122,14 @@ jobs:
 
       - name: Package Linux binary
         run: npx pkg .next/standalone/server.js --targets node22-linux-x64 --output dist/Algammal-linux
+
+      - name: Smoke-test the Linux binary
+        shell: bash
+        env:
+          BIN: dist/Algammal-linux
+        run: |
+          echo "$SMOKE_TEST" > /tmp/smoke.sh
+          bash /tmp/smoke.sh
 
       - name: Upload Linux binary as workflow artifact
         uses: actions/upload-artifact@v4
