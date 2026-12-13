@@ -9,7 +9,7 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "build:exe": "next build && node scripts/prepare-standalone.mjs && pkg .next/standalone/server.js --targets node22-win-x64 --output dist/Algammal.exe",
+    "build:exe": "next build && node scripts/prepare-standalone.mjs && pkg .next/standalone/server.js --sea --targets node22-win-x64 --output dist/Algammal.exe",
     "prepare-standalone": "node scripts/prepare-standalone.mjs"
   },
   "dependencies": {
